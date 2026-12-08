@@ -102,7 +102,9 @@ jobs:
             notes=$(cat)
             if [ -n "$GEMINI_API_KEY" ]; then
               for delay in 10 30 60 0; do
+                # Low thinking: half the (billed) thought tokens, same summary.
                 summary=$(gemini-api generate --stdin --no-interactive --no-keyring --timeout 120s \
+                  --body '{"generation_config":{"thinking_level":"low"}}' \
                   --model "$GEMINI_MODEL" --system "$SUMMARY_PROMPT" <<< "$notes") && break || rc=$?
                 summary=
                 # Exit 1 is a runtime error (rate limit, 5xx, network): the others won't heal on retry.
