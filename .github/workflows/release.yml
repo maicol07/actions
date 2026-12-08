@@ -34,9 +34,16 @@ on:
         description: Shell command writing $VERSION in the project's files (e.g. `npm version "$VERSION" --no-git-tag-version`), committed in the release PR
         type: string
         default: ''
+      gemini_model:
+        description: Gemini model writing the summary on top of the release PR and the GitHub Release
+        type: string
+        default: gemini-4-hydrogen
     secrets:
       token:
         description: Token creating the release PR and the release. Default GITHUB_TOKEN
+        required: false
+      gemini_api_key:
+        description: Gemini API key (the free tier is enough). Without it the notes are git-cliff's only
         required: false
     outputs:
       tag:
@@ -52,6 +59,9 @@ jobs:
     runs-on: ubuntu-latest
     # Two pushes in a row must not race on the branch or the PR.
     concurrency: release
+    # Job-level: a step's `if` doesn't see its own env.
+    env:
+      GEMINI_API_KEY: ${{ secrets.gemini_api_key }}
     outputs:
       tag: ${{ steps.state.outputs.tag }}
     steps:
@@ -61,6 +71,15 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: git-cliff@2.14.2
+      - if: env.GEMINI_API_KEY
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release download v0.6.0 -R google-gemini/gemini-api-cli -p gemini-api_Linux_x86_64.tar.gz
+          echo 'f9c8937c8e2df93b900886217dbe2d370a8449084c86bd1c9ece37f2dcb6944c  gemini-api_Linux_x86_64.tar.gz' | sha256sum -c
+          tar xzf gemini-api_Linux_x86_64.tar.gz gemini-api
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - id: state
         env:
           CHANGELOG: ${{ inputs.changelog }}
@@ -74,7 +93,38 @@ jobs:
           # [remote.github] fetch the PR/author metadata with the token (private repos: 404 without).
           GITHUB_REPO: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
+          GEMINI_MODEL: ${{ inputs.gemini_model }}
         run: |
+          # The notes on stdin, with Gemini's summary on top and the notes folded below; the notes
+          # alone without a key, or when Gemini still fails after the retries.
+          humanize() {
+            local notes summary rc=0
+            notes=$(cat)
+            if [ -n "$GEMINI_API_KEY" ]; then
+              for delay in 10 30 60 0; do
+                summary=$(gemini-api generate --stdin --no-interactive --no-keyring --timeout 120s \
+                  --model "$GEMINI_MODEL" --system "$SUMMARY_PROMPT" <<< "$notes") && break || rc=$?
+                summary=
+                # Exit 1 is a runtime error (rate limit, 5xx, network): the others won't heal on retry.
+                [ "$rc" -eq 1 ] && [ "$delay" -gt 0 ] || break
+                sleep "$delay"
+              done
+            fi
+            if [ -z "$summary" ]; then
+              [ -n "$GEMINI_API_KEY" ] && echo '::warning::Gemini summary unavailable, using the git-cliff notes' >&2
+              printf '%s\n' "$notes"
+              return
+            fi
+            printf '%s\n\n<details><summary>Full changelog</summary>\n\n%s\n\n</details>\n' "$summary" "$notes"
+          }
+          SUMMARY_PROMPT='You write the release notes of a software project for its users, in English Markdown, from the changelog you get. A user wants to know in one line what changes for them, not the technical details.
+          - If there are breaking changes, start with one blockquote each: `> ⚠️ **Action required:** <what changed and what to do>`.
+          - Then one short sentence on what the release brings.
+          - Then the user-facing changes as bullets under these headings, in this order, only the ones with changes: `### ✨ New`, `### 🛠️ Improved`, `### 🐛 Fixed`.
+          - One short, direct sentence per bullet. Split a change that mixes unrelated things into separate bullets.
+          - Put the names of UI elements (buttons, labels, menu items, states, messages) in italics, e.g. *Import*, *Saved N of M*.
+          - Leave out internal changes (CI, tests, refactors, build, docs) unless they affect users. If nothing is user-facing, say so in one sentence.
+          - No title, no commit hashes, no links, no preamble or closing remarks.'
           cliff() { git cliff "$CLIFF_CONFIG" ${range:+"$range"} "${skip[@]}" --tag-pattern "$TAG_PATTERN" "$@"; }
           range=
           skip=()
@@ -94,7 +144,7 @@ jobs:
             ref=$(git log -1 --format=%H -- "$CHANGELOG")
             git checkout -q "$ref"
             # ponytail: cut to GitHub's 125000-character release body limit.
-            cliff --unreleased --tag "$released" --strip all | head -c 120000 > "$RUNNER_TEMP/release-notes.md"
+            cliff --unreleased --tag "$released" --strip all | humanize | head -c 120000 > "$RUNNER_TEMP/release-notes.md"
             { echo "tag=$released"; echo "ref=$ref"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -118,7 +168,7 @@ jobs:
           fi
           # ponytail: cut to GitHub's 65536-character PR body limit, the full notes are in the changelog.
           { printf ':robot: I have created a release *beep* *boop*\n---\n\n'
-            cliff --unreleased --tag "$next" --strip header
+            cliff --unreleased --tag "$next" --strip header | humanize
           } | head -c 65000 > "$RUNNER_TEMP/pr-body.md"
           echo "next=$next" >> "$GITHUB_OUTPUT"
 
