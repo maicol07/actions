@@ -97,7 +97,7 @@ GitHub port of the Trust-IT `websites/utils/ci-templates` flow, one reusable wor
 | `php.yml` | PHP + cached `composer install` + a command | `php_version`, `extensions`, `run` |
 | `js.yml` | Bun (or Node.js + pnpm/npm without a `bun.lock`) + install + a command | `run`, `node_version` |
 | `gradle.yml` | JDK + Gradle (cached) + a command | `java_version`, `run` |
-| `release.yml` | Release PR on `release/next` (git-cliff), GitHub Release once merged; with a Gemini key, a plain-language summary on top of the GitHub Release and the git-cliff notes folded below | `changelog`, `tag_pattern`, `next_version`, `bump`, `gemini_model`; secrets `token`, `gemini_api_key`; output `tag` |
+| `release.yml` | Release PR on `release/next` (git-cliff), GitHub Release once merged; with a Gemini key, a plain-language summary on top of the GitHub Release and the git-cliff notes folded below, plus Play Store release notes per locale (`play-whatsnew` artifact) | `changelog`, `tag_pattern`, `next_version`, `bump`, `gemini_model`, `play_whatsnew_locales`; secrets `token`, `gemini_api_key`; output `tag` |
 | `docker.yml` | Build & push of the `prod` target, Trivy image scan (report only) | `registry`, `image`, `tag`, `target`, `build_args`; secrets `registry_username`, `registry_password` |
 | `npm-publish.yml` | `bun publish` of a release tag | `tag`, `dist_tag`; secret `npm_token` |
 | `portainer.yml` | New tag in one or more Portainer Swarm stack files, redeploy, smoke test, rollback on failure | `stacks` (JSON), `image`, `tag`; secrets `portainer_url`, `portainer_api_key` |

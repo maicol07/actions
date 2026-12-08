@@ -38,6 +38,10 @@ on:
         description: Gemini model writing the summary on top of the GitHub Release
         type: string
         default: gemini-4-hydrogen
+      play_whatsnew_locales:
+        description: Play Store locales (e.g. `en-US it-IT`) of a `play-whatsnew` artifact with a `whatsnew-<locale>` file each, the Gemini summary rewritten as plain text within Play's 500 characters (r0adkll/upload-google-play's `whatsNewDirectory`). Needs `gemini_api_key`; a missing file leaves that locale's notes empty
+        type: string
+        default: ''
     secrets:
       token:
         description: Token creating the release PR and the release. Default GITHUB_TOKEN
@@ -94,6 +98,7 @@ jobs:
           GITHUB_REPO: ${{ github.repository }}
           GITHUB_TOKEN: ${{ github.token }}
           GEMINI_MODEL: ${{ inputs.gemini_model }}
+          PLAY_LOCALES: ${{ inputs.play_whatsnew_locales }}
         run: |
           # Gemini's answer to stdin with the system prompt $1; nothing when it still fails after the retries.
           gemini() {
@@ -112,7 +117,8 @@ jobs:
           # GitHub Release only: the PR body is rewritten on each push, and its summary would differ
           # from the one released anyway (a new, non-deterministic call).
           # The notes on stdin, with Gemini's summary on top and the notes folded below; the notes
-          # alone without a key, or when Gemini still fails after the retries.
+          # alone without a key, or when Gemini still fails after the retries. The summary is also
+          # kept in summary.md for the Play notes.
           humanize() {
             local notes summary
             notes=$(cat)
@@ -124,8 +130,17 @@ jobs:
               printf '%s\n' "$notes"
               return
             fi
+            printf '%s\n' "$summary" > "$RUNNER_TEMP/summary.md"
             printf '%s\n\n<details><summary>Full changelog</summary>\n\n%s\n\n</details>\n' "$summary" "$notes"
           }
+          WHATSNEW_PROMPT='You write the release notes shown on the Google Play Store for an app update, from the release notes you get.
+          - Plain text only: no Markdown, no asterisks, no headings, no links. Emoji are fine.
+          - At most 400 characters in all: keep only the changes that matter most to users, one per line, each starting with "• ".
+          - Any "Action required" warning comes first, in one line.
+          - No title, no version number, no preamble or closing remarks.
+          - Write in the language of the locale'
+          # Play rejects more than 500 characters: cut at the last whole line within them.
+          CUT_500='import sys; t = sys.stdin.read().strip(); sys.stdout.write(t if len(t) <= 500 else t[:500].rsplit("\n", 1)[0])'
           SUMMARY_PROMPT='You write the release notes of a software project for its users, in English Markdown, from the changelog you get. A user wants to know in one line what changes for them, not the technical details.
           - If there are breaking changes, start with one blockquote each: `> ⚠️ **Action required:** <what changed and what to do>`.
           - Then one short sentence on what the release brings.
@@ -154,6 +169,17 @@ jobs:
             git checkout -q "$ref"
             # ponytail: cut to GitHub's 125000-character release body limit.
             cliff --unreleased --tag "$released" --strip all | humanize | head -c 120000 > "$RUNNER_TEMP/release-notes.md"
+            if [ -n "$PLAY_LOCALES" ] && [ -s "$RUNNER_TEMP/summary.md" ]; then
+              mkdir -p "$RUNNER_TEMP/play-whatsnew"
+              for locale in $PLAY_LOCALES; do
+                whatsnew=$(gemini "$WHATSNEW_PROMPT $locale." < "$RUNNER_TEMP/summary.md" | python3 -c "$CUT_500")
+                if [ -n "$whatsnew" ]; then
+                  printf '%s' "$whatsnew" > "$RUNNER_TEMP/play-whatsnew/whatsnew-$locale"
+                else
+                  echo "::warning::Play notes unavailable for $locale"
+                fi
+              done
+            fi
             { echo "tag=$released"; echo "ref=$ref"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -189,6 +215,13 @@ jobs:
           target_commitish: ${{ steps.state.outputs.ref }}
           body_path: ${{ runner.temp }}/release-notes.md
           prerelease: ${{ inputs.prerelease }}
+
+      - if: steps.state.outputs.tag && inputs.play_whatsnew_locales
+        uses: actions/upload-artifact@v7
+        with:
+          name: play-whatsnew
+          path: ${{ runner.temp }}/play-whatsnew/
+          if-no-files-found: ignore
 
       # Commits every change of the step above: the changelog and the bump.
       - if: steps.state.outputs.next
