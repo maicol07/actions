@@ -35,7 +35,7 @@ on:
         type: string
         default: ''
       gemini_model:
-        description: Gemini model writing the summary on top of the release PR and the GitHub Release
+        description: Gemini model writing the summary on top of the GitHub Release
         type: string
         default: gemini-4-hydrogen
     secrets:
@@ -95,6 +95,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GEMINI_MODEL: ${{ inputs.gemini_model }}
         run: |
+          # GitHub Release only: the PR body is rewritten on each push, and its summary would differ
+          # from the one released anyway (a new, non-deterministic call).
           # The notes on stdin, with Gemini's summary on top and the notes folded below; the notes
           # alone without a key, or when Gemini still fails after the retries.
           humanize() {
@@ -170,7 +172,7 @@ jobs:
           fi
           # ponytail: cut to GitHub's 65536-character PR body limit, the full notes are in the changelog.
           { printf ':robot: I have created a release *beep* *boop*\n---\n\n'
-            cliff --unreleased --tag "$next" --strip header | humanize
+            cliff --unreleased --tag "$next" --strip header
           } | head -c 65000 > "$RUNNER_TEMP/pr-body.md"
           echo "next=$next" >> "$GITHUB_OUTPUT"
 

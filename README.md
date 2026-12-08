@@ -97,7 +97,7 @@ GitHub port of the Trust-IT `websites/utils/ci-templates` flow, one reusable wor
 | `php.yml` | PHP + cached `composer install` + a command | `php_version`, `extensions`, `run` |
 | `js.yml` | Bun (or Node.js + pnpm/npm without a `bun.lock`) + install + a command | `run`, `node_version` |
 | `gradle.yml` | JDK + Gradle (cached) + a command | `java_version`, `run` |
-| `release.yml` | Release PR on `release/next` (git-cliff), GitHub Release once merged; with a Gemini key, a plain-language summary on top of both and the git-cliff notes folded below | `changelog`, `tag_pattern`, `next_version`, `bump`, `gemini_model`; secrets `token`, `gemini_api_key`; output `tag` |
+| `release.yml` | Release PR on `release/next` (git-cliff), GitHub Release once merged; with a Gemini key, a plain-language summary on top of the GitHub Release and the git-cliff notes folded below | `changelog`, `tag_pattern`, `next_version`, `bump`, `gemini_model`; secrets `token`, `gemini_api_key`; output `tag` |
 | `docker.yml` | Build & push of the `prod` target, Trivy image scan (report only) | `registry`, `image`, `tag`, `target`, `build_args`; secrets `registry_username`, `registry_password` |
 | `npm-publish.yml` | `bun publish` of a release tag | `tag`, `dist_tag`; secret `npm_token` |
 | `portainer.yml` | New tag in one or more Portainer Swarm stack files, redeploy, smoke test, rollback on failure | `stacks` (JSON), `image`, `tag`; secrets `portainer_url`, `portainer_api_key` |
@@ -168,7 +168,7 @@ need none.
 |---|---|---|---|
 | `release.yml` | setting | *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests* (in an organization, enable it at the organization level first) | opening the release PR |
 | `release.yml` | secret (optional) | `RELEASE_TOKEN` → `token` | a PAT or app token, if the release PR must run the checks (e.g. required status checks): PRs and tags created with `GITHUB_TOKEN` start no workflow |
-| `release.yml` | secret (optional) | `GEMINI_API_KEY` → `gemini_api_key` | the summary of the release PR and the GitHub Release (an AI Studio key, the free tier is enough). Without it, or if Gemini fails after 3 retries, the body is the git-cliff notes alone; `CHANGELOG.md` is always git-cliff's |
+| `release.yml` | secret (optional) | `GEMINI_API_KEY` → `gemini_api_key` | the summary of the GitHub Release (an AI Studio key, the free tier is enough). Without it, or if Gemini fails after 3 retries, the body is the git-cliff notes alone; `CHANGELOG.md` is always git-cliff's |
 | `release.yml` | variable (optional) | `PRERELEASE` → `prerelease: ${{ vars.PRERELEASE == 'true' }}` | marking the next merged release as a pre-release |
 | `docker.yml` | secrets | `REGISTRY_USERNAME`, `REGISTRY_PASSWORD` → `registry_username`, `registry_password` | pushing to a private registry (e.g. OCIR). For ghcr.io pass `github.actor` and `secrets.GITHUB_TOKEN`, with `permissions: packages: write` |
 | `npm-publish.yml` | secret | `NPM_TOKEN` → `npm_token` | `bun publish` (an npm granular token with publish rights on the package) |
