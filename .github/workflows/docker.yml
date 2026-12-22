@@ -1,5 +1,5 @@
 name: Docker
-# Builds the Dockerfile's target from the repo root at `ref`, pushes it as <image>:<tag> (+ the
+# Builds the Dockerfile's target from `context` at `ref`, pushes it as <image>:<tag> (+ the
 # extra tags), then scans <image>:<tag> with Trivy. The scan only reports: it never fails the run.
 # With push: false it only builds (e.g. on PRs): no login, no scan.
 on:
@@ -33,6 +33,10 @@ on:
         description: Dockerfile target
         type: string
         default: prod
+      context:
+        description: Docker build context directory
+        type: string
+        default: '.'
       build_args:
         description: Build arguments, one KEY=value per line
         type: string
@@ -69,7 +73,7 @@ jobs:
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
-          context: .
+          context: ${{ inputs.context }}
           push: ${{ inputs.push }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
