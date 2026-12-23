@@ -39,7 +39,7 @@ on:
         type: string
         default: gemini-4-hydrogen
       play_whatsnew_locales:
-        description: Play Store locales (e.g. `en-US it-IT`) of a `play-whatsnew` artifact with a `whatsnew-<locale>` file each, the Gemini summary rewritten as plain text within Play's 500 characters (r0adkll/upload-google-play's `whatsNewDirectory`). Needs `gemini_api_key`; a missing file leaves that locale's notes empty
+        description: Play Store locales (e.g. `en-US it-IT`) of a `play-whatsnew` artifact with a `whatsnew-<locale>` file each, the Gemini summary rewritten as plain text within Play's 500 characters, with a link to the release (r0adkll/upload-google-play's `whatsNewDirectory`). Needs `gemini_api_key`; a missing file leaves that locale's notes empty
         type: string
         default: ''
     secrets:
@@ -135,12 +135,12 @@ jobs:
           }
           WHATSNEW_PROMPT='You write the release notes shown on the Google Play Store for an app update, from the release notes you get.
           - Plain text only: no Markdown, no asterisks, no headings, no links. Emoji are fine.
-          - At most 400 characters in all: keep only the changes that matter most to users, one per line, each starting with "• ".
+          - Between 350 and 430 characters in all, fewer only when there is nothing left to tell: as many user-facing changes as fit, the ones that matter most first, one per line, each starting with "• ".
           - Any "Action required" warning comes first, in one line.
           - No title, no version number, no preamble or closing remarks.
           - Write in the language of the locale'
-          # Play rejects more than 500 characters: cut at the last whole line within them.
-          CUT_500='import sys; t = sys.stdin.read().strip(); sys.stdout.write(t if len(t) <= 500 else t[:500].rsplit("\n", 1)[0])'
+          # Play rejects more than 500 characters: cut at the last whole line that leaves room for the link $1.
+          CUT_500='import sys; link = "\n\n" + sys.argv[1]; n = 500 - len(link); t = sys.stdin.read().strip(); t = t if len(t) <= n else t[:n].rsplit("\n", 1)[0].rstrip(); sys.stdout.write(t and t + link)'
           SUMMARY_PROMPT='You write the release notes of a software project for its users, in English Markdown, from the changelog you get. A user wants to know in one line what changes for them, not the technical details.
           - If there are breaking changes, start with one blockquote each: `> ⚠️ **Action required:** <what changed and what to do>`.
           - Then one short sentence on what the release brings.
@@ -172,7 +172,7 @@ jobs:
             if [ -n "$PLAY_LOCALES" ] && [ -s "$RUNNER_TEMP/summary.md" ]; then
               mkdir -p "$RUNNER_TEMP/play-whatsnew"
               for locale in $PLAY_LOCALES; do
-                whatsnew=$(gemini "$WHATSNEW_PROMPT $locale." < "$RUNNER_TEMP/summary.md" | python3 -c "$CUT_500")
+                whatsnew=$(gemini "$WHATSNEW_PROMPT $locale." < "$RUNNER_TEMP/summary.md" | python3 -c "$CUT_500" "$GITHUB_REPO_URL/releases/tag/$released")
                 if [ -n "$whatsnew" ]; then
                   printf '%s' "$whatsnew" > "$RUNNER_TEMP/play-whatsnew/whatsnew-$locale"
                 else
