@@ -26,10 +26,11 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if git merge-base --is-ancestor "$BASE" "$HEAD" 2>/dev/null; then
+          # Not "is BASE an ancestor of HEAD": it isn't once the base branch moved on after the PR's start.
+          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             range=$BASE..$HEAD
           else
-            # First push or force push: no previous commit to start from.
+            # First push, or force push whose previous commit is gone: no commit to start from.
             range=$HEAD^!
           fi
           fork_point=$(git rev-parse -q --verify refs/tags/fork-point >/dev/null && echo ^fork-point || true)
