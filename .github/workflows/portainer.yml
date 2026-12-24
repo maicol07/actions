@@ -69,7 +69,8 @@ jobs:
           cp previous.yml stack.yml
           # Any tag or digest of the image, not other images that only share its prefix.
           yq -i '(.services[] | select(.image // "" | test("^" + strenv(IMAGE) + "([:@].*)?$")) | .image) = strenv(IMAGE) + ":" + strenv(TAG)' stack.yml
-          if ! grep -qF "$IMAGE:$TAG" stack.yml; then
+          updated=$(yq '[.services[] | select(.image == strenv(IMAGE) + ":" + strenv(TAG))] | length' stack.yml)
+          if [ "$updated" -eq 0 ]; then
             echo "::error::No service of stack $STACK runs $IMAGE"
             exit 1
           fi
