@@ -141,6 +141,7 @@ jobs:
           - Write in the language of the locale'
           # Play rejects more than 500 characters: cut at the last whole line that leaves room for the link $1.
           CUT_500='import sys; link = "\n\n" + sys.argv[1]; n = 500 - len(link); t = sys.stdin.read().strip(); t = t if len(t) <= n else t[:n].rsplit("\n", 1)[0].rstrip(); sys.stdout.write(t and t + link)'
+          # shellcheck disable=SC2016 # the backticks are Markdown
           SUMMARY_PROMPT='You write the release notes of a software project for its users, in English Markdown, from the changelog you get. A user wants to know in one line what changes for them, not the technical details.
           - If there are breaking changes, start with one blockquote each: `> ⚠️ **Action required:** <what changed and what to do>`.
           - Then one short sentence on what the release brings.
@@ -158,6 +159,7 @@ jobs:
             # not this repo's releases (git-cliff has no --first-parent).
             upstream_tags=$(git tag -l | grep -Pv "$TAG_PATTERN" || true)
             if [ -n "$upstream_tags" ]; then
+              # shellcheck disable=SC2086 # one argument per tag
               mapfile -t skip < <(git rev-list $upstream_tags ^fork-point | sed 's/^/--skip-commit=/')
             fi
           fi
