@@ -125,6 +125,11 @@ jobs:
             if [ -n "$GEMINI_API_KEY" ]; then
               summary=$(gemini "$SUMMARY_PROMPT" <<< "$notes")
             fi
+            # ponytail: cut at a whole line, within GitHub's 125000-character release body limit.
+            if [ "${#notes}" -gt 110000 ]; then
+              notes=${notes:0:110000}
+              notes=${notes%$'\n'*}
+            fi
             if [ -z "$summary" ]; then
               [ -n "$GEMINI_API_KEY" ] && echo '::warning::Gemini summary unavailable, using the git-cliff notes' >&2
               printf '%s\n' "$notes"
@@ -171,8 +176,7 @@ jobs:
             git checkout -q "$ref"
             # Not piped: a git-cliff failure must stop the release.
             notes=$(cliff --unreleased --tag "$released" --strip all)
-            # ponytail: cut to GitHub's 125000-character release body limit.
-            humanize <<< "$notes" | head -c 120000 > "$RUNNER_TEMP/release-notes.md"
+            humanize <<< "$notes" > "$RUNNER_TEMP/release-notes.md"
             if [ -n "$PLAY_LOCALES" ] && [ -s "$RUNNER_TEMP/summary.md" ]; then
               mkdir -p "$RUNNER_TEMP/play-whatsnew"
               for locale in $PLAY_LOCALES; do
