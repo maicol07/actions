@@ -155,6 +155,7 @@ jobs:
       registry: ghcr.io
       image: owner/app
       tag: ${{ needs.release.outputs.tag }}
+      ref: ${{ needs.release.outputs.tag }}
     secrets:
       registry_username: ${{ github.actor }}
       registry_password: ${{ secrets.GITHUB_TOKEN }}
