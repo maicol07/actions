@@ -114,11 +114,11 @@ jobs:
               sleep "$delay"
             done
           }
-          # GitHub Release only: the PR body is rewritten on each push, and its summary would differ
-          # from the one released anyway (a new, non-deterministic call).
           # The notes on stdin, with Gemini's summary on top and the notes folded below; the notes
           # alone without a key, or when Gemini still fails after the retries. The summary is also
           # kept in summary.md for the Play notes.
+          # GitHub Release only: the PR body is rewritten on each push, and its summary would differ
+          # from the one released anyway (a new, non-deterministic call).
           humanize() {
             local notes summary
             notes=$(cat)
