@@ -30,6 +30,10 @@ on:
         description: Mark the GitHub Release as a pre-release (e.g. from a repo variable)
         type: boolean
         default: false
+      draft:
+        description: Leave the GitHub Release as a draft, for the caller to publish once its assets are attached (required by immutable releases). The tag is created anyway
+        type: boolean
+        default: false
       bump:
         description: Shell command writing $VERSION in the project's files (e.g. `npm version "$VERSION" --no-git-tag-version`), committed in the release PR
         type: string
@@ -223,6 +227,15 @@ jobs:
           target_commitish: ${{ steps.state.outputs.ref }}
           body_path: ${{ runner.temp }}/release-notes.md
           prerelease: ${{ inputs.prerelease }}
+          draft: ${{ inputs.draft }}
+
+      # A draft gets its tag only when published, but the caller builds from it, and without it the next
+      # push would create the release again. After the draft: a failure in between is fixed by a re-run.
+      - if: steps.state.outputs.tag && inputs.draft
+        env:
+          TAG: ${{ steps.state.outputs.tag }}
+          REF: ${{ steps.state.outputs.ref }}
+        run: git push origin "$REF:refs/tags/$TAG"
 
       - if: steps.state.outputs.tag && inputs.play_whatsnew_locales
         uses: actions/upload-artifact@v7
