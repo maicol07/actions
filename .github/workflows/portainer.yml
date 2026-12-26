@@ -53,6 +53,7 @@ jobs:
         env:
           IMAGE: ${{ inputs.image }}
           TAG: ${{ inputs.tag }}
+        # language=Shell
         run: |
           set -o pipefail
           # On an HTTP error, print the response (truncated) instead of piping it to jq.
@@ -83,6 +84,7 @@ jobs:
         if: matrix.target.url
         env:
           URL: ${{ matrix.target.url }}
+        # language=Shell
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' --retry 10 --retry-delay 10 --retry-all-errors "$URL")
           if [ "$code" -lt 200 ] || [ "$code" -ge 500 ]; then
@@ -93,6 +95,7 @@ jobs:
       - name: Rollback
         # Only after a failed smoke test: a failed deploy left the stack as it was.
         if: failure() && steps.smoke.outcome == 'failure'
+        # language=Shell
         run: |
           set -o pipefail
           # On an HTTP error, print the response (truncated) instead of piping it to jq.

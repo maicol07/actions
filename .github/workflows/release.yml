@@ -82,6 +82,7 @@ jobs:
       - if: env.GEMINI_API_KEY
         env:
           GH_TOKEN: ${{ github.token }}
+        # language=Shell
         run: |
           cd "$RUNNER_TEMP"
           gh release download v0.6.0 -R google-gemini/gemini-api-cli -p gemini-api_Linux_x86_64.tar.gz
@@ -103,6 +104,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GEMINI_MODEL: ${{ inputs.gemini_model }}
           PLAY_LOCALES: ${{ inputs.play_whatsnew_locales }}
+        # language=Shell
         run: |
           # Gemini's answer to stdin with the system prompt $1; nothing when it still fails after the retries.
           gemini() {

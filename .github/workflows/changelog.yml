@@ -64,6 +64,7 @@ jobs:
         with:
           token: '${{ secrets.GITHUB_TOKEN }}'
       - name: Set commit message env conditionally bash
+        # language=Shell
         run: |
             if [ -z "${{ github.event.inputs.commit_message }}" ]; then
                 if [ -z "${{ github.event.inputs.next_version }}" ]; then
